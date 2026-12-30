@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Antigravity — 3D 粒子失重交互体验</title>
+  <!-- 加载 Tailwind CSS 用于现代极简排版与响应式布局 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Inter 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      scroll-behavior: smooth;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #000000;
+      overflow-x: hidden;
+    }
+    /* 固定全屏粒子画布，位于内容层下方 */
+    #particle-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    /* 自定义滑块样式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.15);
+      height: 4px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #60a5fa;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body class="bg-black text-white antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- 3D 粒子渲染画布 -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- 顶部极简导航栏 -->
+  <header class="fixed top-0 left-0 right-0 z-30 border-b border-white/5 bg-black/40 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+      <div class="flex items-center gap-3">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500"></span>
+        </span>
+        <span class="text-sm font-medium tracking-wide text-white/90">Google <span class="text-blue-400 font-semibold">Antigravity</span></span>
+      </div>
+      <nav class="hidden sm:flex items-center gap-8 text-xs tracking-wider text-zinc-400">
+        <a href="#hero" class="hover:text-white transition-colors">失重场域</a>
+        <a href="#architecture" class="hover:text-white transition-colors">技术原理</a>
+        <a href="#playground" class="hover:text-white transition-colors">交互参数</a>
+      </nav>
+      <a href="#architecture" class="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-white hover:bg-white/15 transition-all">
+        探索原理
+      </a>
+    </div>
+  </header>
+
+  <!-- 主内容容器 -->
+  <main class="relative z-10">
+    <!-- 第一屏：Hero 区域（高度还原 antigravity.google 极简视觉焦点） -->
+    <section id="hero" class="relative flex min-h-screen flex-col items-center justify-center px-6 pt-20 text-center">
+      <div class="max-w-3xl space-y-6">
+        <div class="inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-500/10 px-4 py-1.5 text-xs font-medium text-blue-300 backdrop-blur-sm">
+          <span>ZERO-GRAVITY PARTICLE FIELD</span>
+          <span class="text-blue-500/60">•</span>
+          <span>实时三维物理交互</span>
+        </div>
+
+        <h1 class="text-4xl font-semibold tracking-tight text-white sm:text-6xl md:text-7xl leading-[1.12]">
+          脱离重力束缚的<br />
+          <span class="bg-gradient-to-r from-sky-300 via-blue-400 to-violet-400 bg-clip-text text-transparent">
+            智能开发体验
+          </span>
+        </h1>
+
+        <p class="mx-auto max-w-xl text-sm sm:text-base text-zinc-400 leading-relaxed font-light">
+          移动鼠标拨动星云粒子，或向下滚动页面感受三维空间视角的无缝联动。由 3D 透视投影、流体正弦波场与弹簧阻尼物理引擎驱动。
+        </p>
+
+        <div class="pt-4 flex flex-wrap items-center justify-center gap-4">
+          <a href="#architecture" class="rounded-full bg-white px-7 py-3.5 text-sm font-medium text-black shadow-[0_0_30px_rgba(255,255,255,0.2)] hover:bg-zinc-200 transition-all">
+            向下探索技术拆解
+          </a>
+          <button id="hero-burst-btn" class="rounded-full border border-white/15 bg-white/5 px-7 py-3.5 text-sm font-medium text-white backdrop-blur-md hover:bg-white/10 hover:border-white/30 transition-all">
+            触发反重力脉冲
+          </button>
+        </div>
+      </div>
+
+      <!-- 底部向下滚动提示 -->
+      <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-zinc-500 animate-bounce">
+        <span class="text-[11px] tracking-widest uppercase">Scroll to Explore</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 第二屏：技术原理与滚动联动展示区 -->
+    <section id="architecture" class="relative min-h-screen flex flex-col justify-center px-6 py-24">
+      <div class="mx-auto max-w-6xl w-full space-y-12">
+        <div class="max-w-2xl space-y-4">
+          <p class="text-xs font-semibold uppercase tracking-widest text-blue-400">Architecture & Physics</p>
+          <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+            如何构建丝滑的“反重力”视觉场？
+          </h2>
+          <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+            当你滚动到此处时，背景粒子群已根据页面的滚动进度自动完成向上位移、空间扩散与倾角变换，与前端 DOM 排版形成统一的空间纵深感。
+          </p>
+        </div>
+
+        <!-- 三大核心技术卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="rounded-2xl border border-white/10 bg-zinc-950/70 p-7 backdrop-blur-xl hover:border-blue-500/40 transition-colors">
+            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path>
+              </svg>
+            </div>
+            <h3 class="text-lg font-medium text-white mb-2">1. 三维球壳与透视投影</h3>
+            <p class="text-sm text-zinc-400 leading-relaxed">
+              利用斐波那契球面采样与双环分布算法生成三维坐标 <code class="text-blue-300">(x, y, z)</code>，通过透视缩放因子 <code class="text-blue-300">fov / (fov + z)</code> 实现近大远小与景深明暗渐变。
+            </p>
+          </div>
+
+          <div class="rounded-2xl border border-white/10 bg-zinc-950/70 p-7 backdrop-blur-xl hover:border-indigo-500/40 transition-colors">
+            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+              </svg>
+            </div>
+            <h3 class="text-lg font-medium text-white mb-2">2. 弹簧物理与鼠标斥力</h3>
+            <p class="text-sm text-zinc-400 leading-relaxed">
+              每个粒子拥有独立的二维屏幕交互偏移速度与阻尼系数。光标靠近时触发非线性径向排斥，移开后由胡克定律弹簧力平滑牵引回原始轨道。
+            </p>
+          </div>
+
+          <div class="rounded-2xl border border-white/10 bg-zinc-950/70 p-7 backdrop-blur-xl hover:border-violet-500/40 transition-colors">
+            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-400 border border-violet-500/20">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </div>
+            <h3 class="text-lg font-medium text-white mb-2">3. 离屏光晕精灵图优化</h3>
+            <p class="text-sm text-zinc-400 leading-relaxed">
+              预先在离屏 Canvas 绘制径向渐变光点贴图（Sprite），主循环直接调用 <code class="text-violet-300">drawImage</code> 配合 <code class="text-violet-300">lighter</code> 混合模式，千级粒子稳定满帧运行。
+            </p>
+          </div>
+        </div>
+
+        <!-- 底部形态快速切换引导条 -->
+        <div id="playground" class="rounded-2xl border border-white/10 bg-gradient-to-r from-blue-950/30 via-zinc-950/80 to-violet-950/30 p-6 sm:p-8 backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div class="space-y-1">
+            <h4 class="text-base font-medium text-white">切换粒子拓扑形态</h4>
+            <p class="text-xs sm:text-sm text-zinc-400">支持在“球壳星云”与“星环轨道”之间平滑过渡变形，也可打开右下角控制面板精细调节。</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <button data-shape="sphere" class="shape-quick-btn rounded-full bg-blue-500 px-5 py-2.5 text-xs font-medium text-white shadow-lg shadow-blue-500/25 transition-all">
+              球壳星云
+            </button>
+            <button data-shape="ring" class="shape-quick-btn rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10 transition-all">
+              星环轨道
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 右下角可折叠极简参数调试面板 -->
+  <aside class="fixed bottom-5 right-5 z-40">
+    <!-- 折叠状态按钮 -->
+    <button id="toggle-panel-btn" aria-label="打开粒子控制面板" class="flex items-center gap-2 rounded-full border border-white/15 bg-zinc-900/80 px-4 py-2.5 text-xs font-medium text-zinc-200 shadow-2xl backdrop-blur-xl hover:border-blue-400/50 hover:text-white transition-all">
+      <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+      </svg>
+      <span>粒子控制台</span>
+    </button>
+
+    <!-- 展开后的控制面板（默认隐藏） -->
+    <div id="control-panel" class="hidden w-80 rounded-2xl border border-white/15 bg-zinc-950/90 p-5 text-xs text-zinc-300 shadow-[0_20px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+          <span class="font-semibold text-white tracking-wide">Antigravity 物理引擎</span>
+        </div>
+        <button id="close-panel-btn" class="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white transition-colors" title="收起面板">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- 形态切换 -->
+        <div>
+          <label class="block text-zinc-400 mb-2">星云拓扑形态</label>
+          <div class="grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1">
+            <button id="btn-shape-sphere" class="rounded-lg bg-blue-500/80 py-1.5 font-medium text-white transition-all">
+              球壳星云
+            </button>
+            <button id="btn-shape-ring" class="rounded-lg py-1.5 font-medium text-zinc-400 hover:text-white transition-all">
+              星环轨道
+            </button>
+          </div>
+        </div>
+
+        <!-- 粒子数量 -->
+        <div>
+          <div class="flex justify-between mb-1.5">
+            <span class="text-zinc-400">粒子数量</span>
+            <span id="val-count" class="font-mono text-blue-400">1200</span>
+          </div>
+          <input id="slider-count" type="range" min="300" max="2600" step="100" value="1200" class="w-full" />
+        </div>
+
+        <!-- 失重波动强度 -->
+        <div>
+          <div class="flex justify-between mb-1.5">
+            <span class="text-zinc-400">失重波动幅度</span>
+            <span id="val-wave" class="font-mono text-blue-400">1.0x</span>
+          </div>
+          <input id="slider-wave" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-full" />
+        </div>
+
+        <!-- 鼠标斥力半径 -->
+        <div>
+          <div class="flex justify-between mb-1.5">
+            <span class="text-zinc-400">鼠标斥力半径</span>
+            <span id="val-radius" class="font-mono text-blue-400">160px</span>
+          </div>
+          <input id="slider-radius" type="range" min="50" max="350" step="10" value="160" class="w-full" />
+        </div>
+
+        <!-- 自转速度 -->
+        <div>
+          <div class="flex justify-between mb-1.5">
+            <span class="text-zinc-400">星云自转速率</span>
+            <span id="val-speed" class="font-mono text-blue-400">1.0x</span>
+          </div>
+          <input id="slider-speed" type="range" min="0" max="3.0" step="0.1" value="1.0" class="w-full" />
+        </div>
+
+        <!-- 重置按钮 -->
+        <div class="pt-2 border-t border-white/10 flex justify-between items-center">
+          <span class="text-[11px] text-zinc-500">支持触控与滚轮联动</span>
+          <button id="btn-reset" class="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] text-zinc-300 hover:bg-white/15 hover:text-white transition-colors">
+            恢复默认
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * Google Antigravity 3D 粒子背景引擎
+     * 核心特性：
+     * 1. 三维斐波那契球壳 & 双层星环平滑变形（Morphing）
+     * 2. 离屏 Canvas 发光光晕贴图缓存，提升渲染帧率
+     * 3. 弹簧物理鼠标排斥与回弹 + 全局视差倾角
+     * 4. 页面滚动进度驱动（上移、扩散、俯仰角变化）
+     */
+    (function () {
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // 核心可调参数配置
+      const defaultConfig = {
+        particleCount: 1200,
+        waveStrength: 1.0,
+        mouseRadius: 160,
+        rotationSpeed: 1.0,
+        shape: 'sphere' // 'sphere' | 'ring'
+      };
+      const config = { ...defaultConfig };
+
+      // 蓝紫/青紫科技色板
+      const PALETTE = [
+        '#3b82f6', // Blue 500
+        '#6366f1', // Indigo 500
+        '#8b5cf6', // Violet 500
+        '#38bdf8', // Sky 400
+        '#60a5fa', // Blue 400
+        '#818cf8'  // Indigo 400
+      ];
+
+      // 预渲染发光光点纹理（Sprite），避免每帧创建 radialGradient
+      const spriteCache = {};
+      function createGlowSprite(color) {
+        const size = 64;
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = size;
+        offCanvas.height = size;
+        const offCtx = offCanvas.getContext('2d');
+        const half = size / 2;
+
+        const grad = offCtx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.22, color);
+        grad.addColorStop(0.55, color + '66'); // 半透明外晕
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+        offCtx.fillStyle = grad;
+        offCtx.fillRect(0, 0, size, size);
+        return offCanvas;
+      }
+
+      PALETTE.forEach(color => {
+        spriteCache[color] = createGlowSprite(color);
+      });
+
+      // 视口与设备像素比状态
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // 鼠标/触摸交互状态
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        targetNormX: 0,
+        targetNormY: 0,
+        normX: 0,
+        normY: 0,
+        active: false
+      };
+
+      window.addEventListener('pointermove', (e) => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.targetNormX = (e.clientX / width - 0.5) * 2;
+        pointer.targetNormY = (e.clientY / height - 0.5) * 2;
+        pointer.active = true;
+      }, { passive: true });
+
+      window.addEventListener('pointerleave', () => {
+        pointer.x = -9999;
+        pointer.y = -9999;
+        pointer.targetNormX = 0;
+        pointer.targetNormY = 0;
+        pointer.active = false;
+      });
+
+      // 页面滚动进度状态
+      let scrollProgress = 0;
+      let smoothScroll = 0;
+      function updateScrollProgress() {
+        const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+        scrollProgress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+      }
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      // 粒子数组与脉冲冲击波状态
+      let particles = [];
+      let pulseShockwave = 0;
+
+      /**
+       * 生成单个粒子的双形态基准坐标（球壳星云 & 星环轨道）
+       */
+      function createParticle(index, total) {
+        // 1. 球壳星云坐标（带厚度的空心球壳，还原 Antigravity 中心留白环状星云感）
+        const phi = Math.acos(1 - 2 * (index + 0.5) / total);
+        const theta = Math.PI * (1 + Math.sqrt(5)) * index;
+        // 半径分布集中在 0.72 ~ 1.15 之间，形成外密内疏的立体星云壳层
+        const shellRadius = 0.72 + Math.pow(Math.random(), 0.75) * 0.45;
+
+        const sx = shellRadius * Math.sin(phi) * Math.cos(theta);
+        const sy = shellRadius * Math.sin(phi) * Math.sin(theta);
+        const sz = shellRadius * Math.cos(phi);
+
+        // 2. 星环轨道坐标（类似行星光环的扁平多层轨道）
+        const ringAngle = (index / total) * Math.PI * 2 * 7 + (Math.random() - 0.5) * 0.35;
+        const ringRadius = 0.58 + Math.random() * 0.68;
+        const ringThickness = (Math.random() - 0.5) * 0.16;
+
+        const rx = ringRadius * Math.cos(ringAngle);
+        const ry = ringThickness;
+        const rz = ringRadius * Math.sin(ringAngle);
+
+        const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+
+        return {
+          // 当前插值基准坐标
+          bx: sx,
+          by: sy,
+          bz: sz,
+          // 球壳目标坐标
+          sx, sy, sz,
+          // 星环目标坐标
+          rx, ry, rz,
+          // 屏幕空间弹簧物理偏移（用于鼠标排斥与回弹）
+          ox: 0,
+          oy: 0,
+          vx: 0,
+          vy: 0,
+          // 个性化相位、尺寸与闪烁频率
+          phase: Math.random() * Math.PI * 2,
+          freq: 0.6 + Math.random() * 1.1,
+          baseSize: 1.6 + Math.random() * 2.6,
+          baseAlpha: 0.45 + Math.random() * 0.55,
+          color
+        };
+      }
+
+      function rebuildParticles(count) {
+        const nextParticles = [];
+        for (let i = 0; i < count; i++) {
+          const p = createParticle(i, count);
+          if (config.shape === 'ring') {
+            p.bx = p.rx;
+            p.by = p.ry;
+            p.bz = p.rz;
+          }
+          nextParticles.push(p);
+        }
+        particles = nextParticles;
+      }
+
+      rebuildParticles(config.particleCount);
+
+      // 全局旋转角与时间
+      let rotY = 0;
+      let rotX = 0.18;
+      let lastTime = performance.now();
+
+      /**
+       * 主渲染与物理模拟循环
+       */
+      function animate(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        const time = now * 0.001;
+
+        // 1. 平滑插值鼠标视差与页面滚动进度
+        pointer.normX += (pointer.targetNormX - pointer.normX) * 0.06;
+        pointer.normY += (pointer.targetNormY - pointer.normY) * 0.06;
+        smoothScroll += (scrollProgress - smoothScroll) * 0.08;
+
+        // 脉冲衰减
+        if (pulseShockwave > 0.001) {
+          pulseShockwave *= 0.92;
+        } else {
+          pulseShockwave = 0;
+        }
+
+        // 清空画布为纯黑背景
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        // 开启发光叠加混合模式，增强蓝紫光点交汇时的能量感
+        ctx.globalCompositeOperation = 'lighter';
+
+        // 更新整体星云旋转角度（叠加鼠标视差与滚动倾角）
+        rotY += dt * 0.16 * config.rotationSpeed;
+        const targetTiltX = (config.shape === 'ring' ? 0.52 : 0.18) + pointer.normY * 0.28 + smoothScroll * 0.35;
+        const targetTiltZ = pointer.normX * 0.18;
+        rotX += (targetTiltX - rotX) * 0.06;
+
+        const cosY = Math.cos(rotY);
+        const sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX);
+        const sinX = Math.sin(rotX);
+        const cosZ = Math.cos(targetTiltZ);
+        const sinZ = Math.sin(targetTiltZ);
+
+        // 根据屏幕尺寸自适应星云基准半径
+        const minDim = Math.min(width, height);
+        const baseScale = minDim * (width < 640 ? 0.44 : 0.42);
+        // 向下滚动时，粒子群轻微向外扩散并向上位移
+        const scrollExpand = 1 + smoothScroll * 0.38 + pulseShockwave * 0.25;
+        const scrollOffsetY = -smoothScroll * height * 0.22;
+
+        const centerX = width * 0.5 + pointer.normX * 28;
+        const centerY = height * 0.5 + pointer.normY * 22 + scrollOffsetY;
+        const fov = 780;
+
+        // 弹簧物理参数
+        const springK = 0.045; // 回弹刚度
+        const damping = 0.84;  // 空气阻尼
+        const radiusSq = config.mouseRadius * config.mouseRadius;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+
+          // 2. 形态平滑变形插值（球壳 <-> 星环）
+          const tx = config.shape === 'ring' ? p.rx : p.sx;
+          const ty = config.shape === 'ring' ? p.ry : p.sy;
+          const tz = config.shape === 'ring' ? p.rz : p.sz;
+          p.bx += (tx - p.bx) * 0.05;
+          p.by += (ty - p.by) * 0.05;
+          p.bz += (tz - p.bz) * 0.05;
+
+          // 3. 反重力失重波浪扰动（多频 sin/cos 叠加）
+          const waveAmp = 0.045 * config.waveStrength;
+          const w1 = Math.sin(time * p.freq + p.phase + p.bx * 3.0) * waveAmp;
+          const w2 = Math.cos(time * (p.freq * 0.8) + p.phase + p.bz * 3.0) * waveAmp;
+          const radialBreath = 1 + Math.sin(time * 1.2 + p.phase) * 0.03 * config.waveStrength;
+
+          let x = (p.bx * radialBreath + w1) * baseScale * scrollExpand;
+          let y = (p.by * radialBreath + w2) * baseScale * scrollExpand;
+          let z = (p.bz * radialBreath + w1 * 0.7) * baseScale * scrollExpand;
+
+          // 4. 三维空间旋转矩阵（绕 Y 轴自转 -> 绕 X 轴俯仰 -> 绕 Z 轴倾斜）
+          const x1 = x * cosY - z * sinY;
+          const z1 = z * cosY + x * sinY;
+
+          const y2 = y * cosX - z1 * sinX;
+          const z2 = z1 * cosX + y * sinX;
+
+          const x3 = x1 * cosZ - y2 * sinZ;
+          const y3 = y2 * cosZ + x1 * sinZ;
+
+          // 5. 透视投影计算
+          const depth = fov + z2;
+          if (depth <= 40) continue; // 裁剪相机后方粒子
+          const perspective = fov / depth;
+
+          const projX = centerX + x3 * perspective;
+          const projY = centerY + y3 * perspective;
+
+          // 6. 鼠标局部排斥力场与弹簧阻尼回弹
+          const dx = (projX + p.ox) - pointer.x;
+          const dy = (projY + p.oy) - pointer.y;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < radiusSq && distSq > 0.01) {
+            const dist = Math.sqrt(distSq);
+            const force = (1 - dist / config.mouseRadius);
+            // 平方曲线使斥力边缘柔和、中心果断
+            const push = force * force * 4.2;
+            p.vx += (dx / dist) * push;
+            p.vy += (dy / dist) * push;
+          }
+
+          // 弹簧拉力牵引回原始轨道位置
+          p.vx += -p.ox * springK;
+          p.vy += -p.oy * springK;
+          p.vx *= damping;
+          p.vy *= damping;
+          p.ox += p.vx;
+          p.oy += p.vy;
+
+          const finalX = projX + p.ox;
+          const finalY = projY + p.oy;
+
+          // 视口外剔除优化
+          if (finalX < -40 || finalX > width + 40 || finalY < -40 || finalY > height + 40) {
+            continue;
+          }
+
+          // 7. 景深大小与呼吸透明度计算
+          const depthFactor = Math.max(0.18, Math.min(1.5, perspective));
+          const twinkle = 0.75 + 0.25 * Math.sin(time * 2.2 + p.phase);
+          // 远景粒子更暗，营造深邃宇宙空间感
+          const alpha = Math.min(1, p.baseAlpha * twinkle * (depthFactor * 0.78));
+          const drawRadius = p.baseSize * depthFactor * 2.4;
+
+          ctx.globalAlpha = alpha;
+          const sprite = spriteCache[p.color];
+          ctx.drawImage(
+            sprite,
+            finalX - drawRadius,
+            finalY - drawRadius,
+            drawRadius * 2,
+            drawRadius * 2
+          );
+        }
+
+        // 恢复默认合成模式
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+
+      // ==========================================
+      // UI 交互控制面板逻辑绑定
+      // ==========================================
+      const toggleBtn = document.getElementById('toggle-panel-btn');
+      const closeBtn = document.getElementById('close-panel-btn');
+      const panel = document.getElementById('control-panel');
+
+      toggleBtn.addEventListener('click', () => {
+        panel.classList.remove('hidden');
+        toggleBtn.classList.add('hidden');
+      });
+
+      closeBtn.addEventListener('click', () => {
+        panel.classList.add('hidden');
+        toggleBtn.classList.remove('hidden');
+      });
+
+      // 形态切换辅助函数
+      const btnSphere = document.getElementById('btn-shape-sphere');
+      const btnRing = document.getElementById('btn-shape-ring');
+      const quickBtns = document.querySelectorAll('.shape-quick-btn');
+
+      function setShape(newShape) {
+        config.shape = newShape;
+        if (newShape === 'sphere') {
+          btnSphere.className = 'rounded-lg bg-blue-500/80 py-1.5 font-medium text-white transition-all';
+          btnRing.className = 'rounded-lg py-1.5 font-medium text-zinc-400 hover:text-white transition-all';
+        } else {
+          btnRing.className = 'rounded-lg bg-blue-500/80 py-1.5 font-medium text-white transition-all';
+          btnSphere.className = 'rounded-lg py-1.5 font-medium text-zinc-400 hover:text-white transition-all';
+        }
+        quickBtns.forEach(btn => {
+          const isMatch = btn.dataset.shape === newShape;
+          btn.className = isMatch
+            ? 'shape-quick-btn rounded-full bg-blue-500 px-5 py-2.5 text-xs font-medium text-white shadow-lg shadow-blue-500/25 transition-all'
+            : 'shape-quick-btn rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10 transition-all';
+        });
+      }
+
+      btnSphere.addEventListener('click', () => setShape('sphere'));
+      btnRing.addEventListener('click', () => setShape('ring'));
+      quickBtns.forEach(btn => {
+        btn.addEventListener('click', () => setShape(btn.dataset.shape));
+      });
+
+      // 滑块控件绑定
+      const sliderCount = document.getElementById('slider-count');
+      const valCount = document.getElementById('val-count');
+      sliderCount.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        config.particleCount = v;
+        valCount.textContent = v;
+        rebuildParticles(v);
+      });
+
+      const sliderWave = document.getElementById('slider-wave');
+      const valWave = document.getElementById('val-wave');
+      sliderWave.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        config.waveStrength = v;
+        valWave.textContent = v.toFixed(1) + 'x';
+      });
+
+      const sliderRadius = document.getElementById('slider-radius');
+      const valRadius = document.getElementById('val-radius');
+      sliderRadius.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        config.mouseRadius = v;
+        valRadius.textContent = v + 'px';
+      });
+
+      const sliderSpeed = document.getElementById('slider-speed');
+      const valSpeed = document.getElementById('val-speed');
+      sliderSpeed.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        config.rotationSpeed = v;
+        valSpeed.textContent = v.toFixed(1) + 'x';
+      });
+
+      // Hero 区域“触发反重力脉冲”按钮
+      document.getElementById('hero-burst-btn').addEventListener('click', () => {
+        pulseShockwave = 1.0;
+        // 给所有粒子施加向外径向冲量
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        for (let i = 0; i < particles.length; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const impulse = 4 + Math.random() * 8;
+          particles[i].vx += Math.cos(angle) * impulse;
+          particles[i].vy += Math.sin(angle) * impulse;
+        }
+      });
+
+      // 恢复默认参数
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        Object.assign(config, defaultConfig);
+        sliderCount.value = defaultConfig.particleCount;
+        valCount.textContent = defaultConfig.particleCount;
+        sliderWave.value = defaultConfig.waveStrength;
+        valWave.textContent = defaultConfig.waveStrength.toFixed(1) + 'x';
+        sliderRadius.value = defaultConfig.mouseRadius;
+        valRadius.textContent = defaultConfig.mouseRadius + 'px';
+        sliderSpeed.value = defaultConfig.rotationSpeed;
+        valSpeed.textContent = defaultConfig.rotationSpeed.toFixed(1) + 'x';
+        setShape(defaultConfig.shape);
+        rebuildParticles(defaultConfig.particleCount);
+      });
+    })();
+  </script>
+</body>
+</html>
